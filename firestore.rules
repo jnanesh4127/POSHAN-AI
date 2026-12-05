@@ -1,0 +1,755 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Hardened Global Primitives
+    // =========================================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'jnanesh4127@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        isBootstrappedAdmin() ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+
+    function isWorker() {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'worker';
+    }
+
+    function workerCentreId() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.centreId;
+    }
+
+    function isWorkerForCentre(centreId) {
+      return isWorker() && workerCentreId() == centreId;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    // =========================================================================
+    // Validation Blueprints
+    // =========================================================================
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'role', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'role', 'requestedRole', 'centreId', 'preferredLanguage', 'isDemo', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isValidString(data.name, 1, 120) &&
+        isValidString(data.email, 3, 180) &&
+        (!('phone' in data) || isValidString(data.phone, 0, 24)) &&
+        data.role in ['admin', 'worker', 'parent'] &&
+        (!('requestedRole' in data) || data.requestedRole in ['none', 'worker']) &&
+        (!('centreId' in data) || isValidString(data.centreId, 0, 128)) &&
+        data.preferredLanguage in ['en', 'kn'] &&
+        (!('isDemo' in data) || data.isDemo is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCentre(data) {
+      return data.keys().hasAll(['centreId', 'name', 'code', 'district', 'taluk', 'villageOrWard', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['centreId', 'name', 'code', 'district', 'taluk', 'villageOrWard', 'address', 'workerIds', 'isActive', 'isDemo', 'createdAt', 'updatedAt']) &&
+        isValidId(data.centreId) &&
+        isValidString(data.name, 2, 160) &&
+        isValidString(data.code, 2, 40) &&
+        isValidString(data.district, 2, 80) &&
+        isValidString(data.taluk, 2, 80) &&
+        isValidString(data.villageOrWard, 2, 120) &&
+        (!('address' in data) || isValidString(data.address, 0, 300)) &&
+        (!('workerIds' in data) || isValidStringList(data.workerIds, 20)) &&
+        data.isActive is bool &&
+        (!('isDemo' in data) || data.isDemo is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChild(data) {
+      return data.keys().hasAll(['childId', 'name', 'dateOfBirth', 'sex', 'parentName', 'parentContact', 'centreId', 'locality', 'consentStatus', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['childId', 'name', 'dateOfBirth', 'sex', 'parentId', 'parentName', 'parentContact', 'parentEmail', 'centreId', 'workerIds', 'locality', 'dietaryPreferences', 'allergies', 'dietaryRestrictions', 'consentStatus', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.childId) &&
+        isValidString(data.name, 1, 120) &&
+        isValidString(data.dateOfBirth, 10, 10) &&
+        data.sex in ['male', 'female'] &&
+        (!('parentId' in data) || isValidString(data.parentId, 0, 128)) &&
+        isValidString(data.parentName, 1, 120) &&
+        isValidString(data.parentContact, 6, 24) &&
+        (!('parentEmail' in data) || isValidString(data.parentEmail, 0, 180)) &&
+        isValidId(data.centreId) &&
+        (!('workerIds' in data) || isValidStringList(data.workerIds, 20)) &&
+        isValidString(data.locality, 1, 200) &&
+        (!('dietaryPreferences' in data) || isValidStringList(data.dietaryPreferences, 10)) &&
+        (!('allergies' in data) || isValidStringList(data.allergies, 10)) &&
+        (!('dietaryRestrictions' in data) || isValidStringList(data.dietaryRestrictions, 10)) &&
+        data.consentStatus in ['granted', 'pending', 'declined'] &&
+        (!('isDemo' in data) || data.isDemo is bool) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGrowthRecord(data) {
+      return data.keys().hasAll(['recordId', 'childId', 'centreId', 'measurementDate', 'ageInDays', 'heightCm', 'weightKg', 'measurementMethod', 'measurementSource', 'recordedBy', 'referenceStandard', 'calculatedIndicators', 'createdAt']) &&
+        data.keys().hasOnly(['recordId', 'childId', 'centreId', 'parentId', 'workerIds', 'measurementDate', 'ageInDays', 'heightCm', 'weightKg', 'measurementMethod', 'measurementSource', 'recordedBy', 'referenceStandard', 'calculatedIndicators', 'isDemo', 'createdAt']) &&
+        isValidId(data.recordId) &&
+        isValidId(data.childId) &&
+        isValidId(data.centreId) &&
+        (!('parentId' in data) || isValidString(data.parentId, 0, 128)) &&
+        (!('workerIds' in data) || isValidStringList(data.workerIds, 20)) &&
+        isValidString(data.measurementDate, 10, 10) &&
+        data.ageInDays is number && data.ageInDays >= 0 && data.ageInDays <= 4000 &&
+        data.heightCm is number && data.heightCm >= 35 && data.heightCm <= 160 &&
+        data.weightKg is number && data.weightKg >= 1 && data.weightKg <= 60 &&
+        data.measurementMethod in ['standing_height', 'recumbent_length'] &&
+        data.measurementSource in ['anganwadi_centre', 'home_visit', 'phc_referral'] &&
+        isValidId(data.recordedBy) &&
+        isValidString(data.referenceStandard, 2, 120) &&
+        data.calculatedIndicators is map &&
+        (!('isDemo' in data) || data.isDemo is bool) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMealPlan(data) {
+      return data.keys().hasAll(['planId', 'childId', 'centreId', 'generatedBy', 'planType', 'date', 'meals', 'estimatedDailyCost', 'nutritionReference', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['planId', 'childId', 'centreId', 'parentId', 'workerIds', 'generatedBy', 'planType', 'date', 'dailyBudgetInr', 'meals', 'completedMeals', 'estimatedDailyCost', 'nutritionReference', 'safetyPrecautions', 'status', 'isDemo', 'createdAt', 'updatedAt']) &&
+        isValidId(data.planId) &&
+        isValidId(data.childId) &&
+        isValidId(data.centreId) &&
+        (!('parentId' in data) || isValidString(data.parentId, 0, 128)) &&
+        (!('workerIds' in data) || isValidStringList(data.workerIds, 20)) &&
+        isValidId(data.generatedBy) &&
+        data.planType in ['daily', 'weekly', 'infant_guidance'] &&
+        isValidString(data.date, 10, 10) &&
+        (!('dailyBudgetInr' in data) || (data.dailyBudgetInr is number && data.dailyBudgetInr >= 0 && data.dailyBudgetInr <= 5000)) &&
+        data.meals is list && data.meals.size() <= 7 && (data.meals.size() == 0 || data.meals[0] is map) &&
+        (!('completedMeals' in data) || isValidStringList(data.completedMeals, 14)) &&
+        data.estimatedDailyCost is number && data.estimatedDailyCost >= 0 && data.estimatedDailyCost <= 5000 &&
+        isValidString(data.nutritionReference, 2, 300) &&
+        (!('safetyPrecautions' in data) || isValidString(data.safetyPrecautions, 0, 600)) &&
+        data.status in ['draft', 'active', 'completed'] &&
+        (!('isDemo' in data) || data.isDemo is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFoodItem(data) {
+      return data.keys().hasAll(['foodId', 'name', 'kannadaName', 'category', 'servingSizeGrams', 'calories', 'proteinG', 'illustrativeUnitPriceInr', 'minAgeMonths', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly(['foodId', 'name', 'kannadaName', 'category', 'servingSizeGrams', 'calories', 'proteinG', 'carbsG', 'fatG', 'ironMg', 'calciumMg', 'illustrativeUnitPriceInr', 'priceUnitLabel', 'isSamplePrice', 'seasonalMonths', 'minAgeMonths', 'chokingNote', 'preparationTip', 'isActive', 'isDemo', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.foodId) &&
+        isValidString(data.name, 1, 120) &&
+        isValidString(data.kannadaName, 1, 120) &&
+        data.category in ['grain', 'pulse', 'vegetable', 'fruit', 'dairy_egg', 'nuts_oil'] &&
+        data.servingSizeGrams is number && data.servingSizeGrams > 0 && data.servingSizeGrams <= 1000 &&
+        data.calories is number && data.calories >= 0 && data.calories <= 3000 &&
+        data.proteinG is number && data.proteinG >= 0 && data.proteinG <= 200 &&
+        data.illustrativeUnitPriceInr is number && data.illustrativeUnitPriceInr >= 0 && data.illustrativeUnitPriceInr <= 5000 &&
+        (!('seasonalMonths' in data) || isValidStringList(data.seasonalMonths, 12)) &&
+        data.minAgeMonths is number && data.minAgeMonths >= 0 && data.minAgeMonths <= 72 &&
+        data.isActive is bool &&
+        (!('isDemo' in data) || data.isDemo is bool) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFoodAnalysis(data) {
+      return data.keys().hasAll(['analysisId', 'childId', 'centreId', 'uploadedBy', 'identifiedItems', 'missingFoodGroups', 'suggestedAdditions', 'confidenceLevel', 'disclaimer', 'createdAt']) &&
+        data.keys().hasOnly(['analysisId', 'childId', 'centreId', 'parentId', 'workerIds', 'uploadedBy', 'imageStoragePath', 'imageUrl', 'identifiedItems', 'missingFoodGroups', 'suggestedAdditions', 'confidenceLevel', 'uncertaintyNote', 'disclaimer', 'isDemo', 'createdAt']) &&
+        isValidId(data.analysisId) &&
+        isValidId(data.childId) &&
+        isValidId(data.centreId) &&
+        (!('parentId' in data) || isValidString(data.parentId, 0, 128)) &&
+        (!('workerIds' in data) || isValidStringList(data.workerIds, 20)) &&
+        isValidId(data.uploadedBy) &&
+        (!('imageStoragePath' in data) || isValidString(data.imageStoragePath, 0, 300)) &&
+        (!('imageUrl' in data) || isValidString(data.imageUrl, 0, 1000)) &&
+        data.identifiedItems is list && data.identifiedItems.size() <= 15 && (data.identifiedItems.size() == 0 || data.identifiedItems[0] is map) &&
+        isValidStringList(data.missingFoodGroups, 8) &&
+        isValidStringList(data.suggestedAdditions, 8) &&
+        data.confidenceLevel in ['high', 'medium', 'low'] &&
+        (!('uncertaintyNote' in data) || isValidString(data.uncertaintyNote, 0, 500)) &&
+        isValidString(data.disclaimer, 5, 400) &&
+        (!('isDemo' in data) || data.isDemo is bool) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidNutritionAlert(data) {
+      return data.keys().hasAll(['alertId', 'childId', 'childName', 'centreId', 'alertType', 'severity', 'reason', 'status', 'assignedWorker', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['alertId', 'childId', 'childName', 'centreId', 'parentId', 'workerIds', 'alertType', 'severity', 'reason', 'measurementReference', 'suggestedNextAction', 'status', 'assignedWorker', 'followUpDate', 'isDemo', 'createdAt', 'updatedAt']) &&
+        isValidId(data.alertId) &&
+        isValidId(data.childId) &&
+        isValidString(data.childName, 1, 120) &&
+        isValidId(data.centreId) &&
+        (!('parentId' in data) || isValidString(data.parentId, 0, 128)) &&
+        (!('workerIds' in data) || isValidStringList(data.workerIds, 20)) &&
+        data.alertType in ['underweight_concern', 'stunting_concern', 'wasting_concern', 'growth_faltering', 'missing_measurement', 'follow_up_overdue'] &&
+        data.severity in ['moderate', 'high'] &&
+        isValidString(data.reason, 2, 400) &&
+        (!('measurementReference' in data) || isValidString(data.measurementReference, 0, 200)) &&
+        (!('suggestedNextAction' in data) || isValidString(data.suggestedNextAction, 0, 400)) &&
+        data.status in ['new', 'reviewed', 'referred', 'follow_up_scheduled', 'resolved'] &&
+        isValidId(data.assignedWorker) &&
+        (!('followUpDate' in data) || isValidString(data.followUpDate, 0, 20)) &&
+        (!('isDemo' in data) || data.isDemo is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLearningProgress(data) {
+      return data.keys().hasAll(['progressId', 'childId', 'userId', 'totalPoints', 'stars', 'level', 'badges', 'updatedAt']) &&
+        data.keys().hasOnly(['progressId', 'childId', 'parentId', 'userId', 'totalPoints', 'stars', 'level', 'badges', 'gamesCompleted', 'lastPlayedGame', 'isDemo', 'updatedAt']) &&
+        isValidId(data.progressId) &&
+        isValidId(data.childId) &&
+        (!('parentId' in data) || isValidString(data.parentId, 0, 128)) &&
+        isValidId(data.userId) &&
+        data.totalPoints is number && data.totalPoints >= 0 && data.totalPoints <= 100000 &&
+        data.stars is number && data.stars >= 0 && data.stars <= 10000 &&
+        data.level is number && data.level >= 1 && data.level <= 100 &&
+        isValidStringList(data.badges, 20) &&
+        (!('gamesCompleted' in data) || data.gamesCompleted is map) &&
+        (!('lastPlayedGame' in data) || isValidString(data.lastPlayedGame, 0, 80)) &&
+        (!('isDemo' in data) || data.isDemo is bool) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRecipe(data) {
+      return data.keys().hasAll(['recipeId', 'title', 'kannadaTitle', 'ageGroup', 'prepTimeMinutes', 'estimatedCostInr', 'ingredients', 'steps', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly(['recipeId', 'title', 'kannadaTitle', 'ageGroup', 'prepTimeMinutes', 'estimatedCostInr', 'ingredients', 'steps', 'nutritionHighlights', 'safetyNote', 'isActive', 'isDemo', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.recipeId) &&
+        isValidString(data.title, 2, 140) &&
+        isValidString(data.kannadaTitle, 2, 140) &&
+        data.ageGroup in ['6-12m', '1-3y', '3-6y'] &&
+        data.prepTimeMinutes is number && data.prepTimeMinutes >= 1 && data.prepTimeMinutes <= 240 &&
+        data.estimatedCostInr is number && data.estimatedCostInr >= 0 && data.estimatedCostInr <= 2000 &&
+        isValidStringList(data.ingredients, 20) &&
+        isValidStringList(data.steps, 15) &&
+        (!('nutritionHighlights' in data) || isValidString(data.nutritionHighlights, 0, 300)) &&
+        (!('safetyNote' in data) || isValidString(data.safetyNote, 0, 300)) &&
+        data.isActive is bool &&
+        (!('isDemo' in data) || data.isDemo is bool) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['notificationId', 'recipientId', 'title', 'message', 'type', 'isRead', 'createdAt']) &&
+        data.keys().hasOnly(['notificationId', 'recipientId', 'centreId', 'title', 'message', 'type', 'relatedId', 'isRead', 'isDemo', 'createdAt']) &&
+        isValidId(data.notificationId) &&
+        isValidId(data.recipientId) &&
+        (!('centreId' in data) || isValidString(data.centreId, 0, 128)) &&
+        isValidString(data.title, 1, 160) &&
+        isValidString(data.message, 1, 500) &&
+        data.type in ['alert', 'follow_up', 'meal_plan', 'system'] &&
+        (!('relatedId' in data) || isValidString(data.relatedId, 0, 128)) &&
+        data.isRead is bool &&
+        (!('isDemo' in data) || data.isDemo is bool) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFollowUp(data) {
+      return data.keys().hasAll(['followUpId', 'childId', 'childName', 'centreId', 'scheduledDate', 'assignedWorker', 'actionType', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['followUpId', 'childId', 'childName', 'centreId', 'parentId', 'workerIds', 'alertId', 'scheduledDate', 'assignedWorker', 'actionType', 'notes', 'outcome', 'status', 'isDemo', 'createdAt', 'updatedAt']) &&
+        isValidId(data.followUpId) &&
+        isValidId(data.childId) &&
+        isValidString(data.childName, 1, 120) &&
+        isValidId(data.centreId) &&
+        (!('parentId' in data) || isValidString(data.parentId, 0, 128)) &&
+        (!('workerIds' in data) || isValidStringList(data.workerIds, 20)) &&
+        (!('alertId' in data) || isValidString(data.alertId, 0, 128)) &&
+        isValidString(data.scheduledDate, 10, 10) &&
+        isValidId(data.assignedWorker) &&
+        data.actionType in ['home_visit', 'reweighing', 'phc_referral', 'parent_counselling'] &&
+        (!('notes' in data) || isValidString(data.notes, 0, 600)) &&
+        (!('outcome' in data) || isValidString(data.outcome, 0, 600)) &&
+        data.status in ['scheduled', 'completed', 'missed', 'cancelled'] &&
+        (!('isDemo' in data) || data.isDemo is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['logId', 'actorId', 'actorRole', 'action', 'targetCollection', 'targetId', 'createdAt']) &&
+        data.keys().hasOnly(['logId', 'actorId', 'actorRole', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt']) &&
+        isValidId(data.logId) &&
+        isValidId(data.actorId) &&
+        data.actorRole in ['admin', 'worker', 'parent'] &&
+        isValidString(data.action, 2, 120) &&
+        isValidString(data.targetCollection, 2, 80) &&
+        isValidId(data.targetId) &&
+        (!('summary' in data) || isValidString(data.summary, 0, 400)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidLearningContent(data) {
+      return data.keys().hasAll(['contentId', 'title', 'kannadaTitle', 'category', 'summary', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly(['contentId', 'title', 'kannadaTitle', 'category', 'summary', 'kannadaSummary', 'ageGroup', 'isActive', 'isDemo', 'updatedAt']) &&
+        isValidId(data.contentId) &&
+        isValidString(data.title, 2, 160) &&
+        isValidString(data.kannadaTitle, 2, 160) &&
+        data.category in ['lesson', 'quiz', 'food_group'] &&
+        isValidString(data.summary, 2, 500) &&
+        (!('kannadaSummary' in data) || isValidString(data.kannadaSummary, 0, 500)) &&
+        (!('ageGroup' in data) || isValidString(data.ageGroup, 0, 40)) &&
+        data.isActive is bool &&
+        (!('isDemo' in data) || data.isDemo is bool) &&
+        data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules (Denial-of-Wallet Order: Auth -> Static -> Relational)
+    // =========================================================================
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isVerified() && (isBootstrappedAdmin() || resource.data.uid == request.auth.uid);
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().role == 'parent') ||
+          (isBootstrappedAdmin() && incoming().role == 'admin')
+        );
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'preferredLanguage', 'requestedRole', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /centres/{centreId} {
+      allow get: if isValidId(centreId) && isSignedIn();
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.isActive == true);
+      allow create: if isVerified() &&
+        isValidId(centreId) &&
+        isValidCentre(incoming()) &&
+        incoming().centreId == centreId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerified() &&
+        isValidId(centreId) &&
+        isValidCentre(incoming()) &&
+        incoming().centreId == existing().centreId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isValidId(centreId) && isAdmin();
+    }
+
+    match /children/{childId} {
+      allow get: if isValidId(childId) && isVerified() && (
+        isAdmin() ||
+        existing().parentId == request.auth.uid ||
+        ('parentEmail' in existing() && existing().parentEmail != '' && existing().parentEmail == request.auth.token.email) ||
+        isWorkerForCentre(existing().centreId)
+      );
+      allow list: if isVerified() && (
+        isBootstrappedAdmin() ||
+        resource.data.parentId == request.auth.uid ||
+        resource.data.parentEmail == request.auth.token.email ||
+        resource.data.createdBy == request.auth.uid ||
+        (resource.data.workerIds is list && request.auth.uid in resource.data.workerIds)
+      );
+      allow create: if isVerified() &&
+        isValidId(childId) &&
+        isValidChild(incoming()) &&
+        incoming().childId == childId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/centres/$(incoming().centreId)) &&
+        (isAdmin() || isWorkerForCentre(incoming().centreId));
+      allow update: if isVerified() &&
+        isValidId(childId) &&
+        isValidChild(incoming()) &&
+        incoming().childId == existing().childId &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isWorkerForCentre(existing().centreId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'dateOfBirth', 'sex', 'parentId', 'parentName', 'parentContact', 'parentEmail', 'locality', 'dietaryPreferences', 'allergies', 'dietaryRestrictions', 'consentStatus', 'workerIds', 'updatedAt'])
+          ) ||
+          (
+            existing().parentId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['dietaryPreferences', 'allergies', 'dietaryRestrictions', 'consentStatus', 'updatedAt'])
+          ) ||
+          (
+            (!('parentId' in existing()) || existing().parentId == '') &&
+            'parentEmail' in existing() &&
+            existing().parentEmail != '' &&
+            existing().parentEmail == request.auth.token.email &&
+            incoming().parentId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['parentId', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(childId) && isAdmin();
+    }
+
+    match /growth_records/{recordId} {
+      allow get: if isValidId(recordId) && isVerified() && (
+        isAdmin() ||
+        existing().parentId == request.auth.uid ||
+        isWorkerForCentre(existing().centreId)
+      );
+      allow list: if isVerified() && (
+        isBootstrappedAdmin() ||
+        resource.data.parentId == request.auth.uid ||
+        resource.data.recordedBy == request.auth.uid ||
+        (resource.data.workerIds is list && request.auth.uid in resource.data.workerIds)
+      );
+      allow create: if isVerified() &&
+        isValidId(recordId) &&
+        isValidGrowthRecord(incoming()) &&
+        incoming().recordId == recordId &&
+        incoming().recordedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/children/$(incoming().childId)) &&
+        (isAdmin() || isWorkerForCentre(incoming().centreId));
+      allow update: if isVerified() &&
+        isValidId(recordId) &&
+        isValidGrowthRecord(incoming()) &&
+        incoming().recordId == existing().recordId &&
+        incoming().createdAt == existing().createdAt &&
+        isAdmin();
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /meal_plans/{planId} {
+      allow get: if isValidId(planId) && isVerified() && (
+        isAdmin() ||
+        existing().parentId == request.auth.uid ||
+        isWorkerForCentre(existing().centreId)
+      );
+      allow list: if isVerified() && (
+        isBootstrappedAdmin() ||
+        resource.data.parentId == request.auth.uid ||
+        resource.data.generatedBy == request.auth.uid ||
+        (resource.data.workerIds is list && request.auth.uid in resource.data.workerIds)
+      );
+      allow create: if isVerified() &&
+        isValidId(planId) &&
+        isValidMealPlan(incoming()) &&
+        incoming().planId == planId &&
+        incoming().generatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/children/$(incoming().childId)) &&
+        (isAdmin() || isWorkerForCentre(incoming().centreId) || get(/databases/$(database)/documents/children/$(incoming().childId)).data.parentId == request.auth.uid);
+      allow update: if isVerified() &&
+        isValidId(planId) &&
+        isValidMealPlan(incoming()) &&
+        incoming().planId == existing().planId &&
+        incoming().generatedBy == existing().generatedBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().status != 'completed' &&
+            (isWorkerForCentre(existing().centreId) || existing().parentId == request.auth.uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['completedMeals', 'status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(planId) && isAdmin();
+    }
+
+    match /food_database/{foodId} {
+      allow get: if isValidId(foodId) && isSignedIn();
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.isActive == true);
+      allow create: if isVerified() &&
+        isValidId(foodId) &&
+        isValidFoodItem(incoming()) &&
+        incoming().foodId == foodId &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerified() &&
+        isValidId(foodId) &&
+        isValidFoodItem(incoming()) &&
+        incoming().foodId == existing().foodId &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isWorker() && incoming().diff(existing()).affectedKeys().hasOnly(['illustrativeUnitPriceInr', 'priceUnitLabel', 'updatedBy', 'updatedAt']))
+        );
+      allow delete: if isValidId(foodId) && isAdmin();
+    }
+
+    match /food_analyses/{analysisId} {
+      allow get: if isValidId(analysisId) && isVerified() && (
+        isAdmin() ||
+        existing().parentId == request.auth.uid ||
+        isWorkerForCentre(existing().centreId)
+      );
+      allow list: if isVerified() && (
+        isBootstrappedAdmin() ||
+        resource.data.parentId == request.auth.uid ||
+        resource.data.uploadedBy == request.auth.uid ||
+        (resource.data.workerIds is list && request.auth.uid in resource.data.workerIds)
+      );
+      allow create: if isVerified() &&
+        isValidId(analysisId) &&
+        isValidFoodAnalysis(incoming()) &&
+        incoming().analysisId == analysisId &&
+        incoming().uploadedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/children/$(incoming().childId)) &&
+        get(/databases/$(database)/documents/children/$(incoming().childId)).data.consentStatus == 'granted' &&
+        (
+          isAdmin() ||
+          isWorkerForCentre(incoming().centreId) ||
+          get(/databases/$(database)/documents/children/$(incoming().childId)).data.parentId == request.auth.uid
+        );
+      allow update: if isVerified() &&
+        isValidId(analysisId) &&
+        isValidFoodAnalysis(incoming()) &&
+        incoming().analysisId == existing().analysisId &&
+        incoming().createdAt == existing().createdAt &&
+        isAdmin();
+      allow delete: if isValidId(analysisId) && isAdmin();
+    }
+
+    match /nutrition_alerts/{alertId} {
+      allow get: if isValidId(alertId) && isVerified() && (
+        isAdmin() ||
+        existing().parentId == request.auth.uid ||
+        isWorkerForCentre(existing().centreId)
+      );
+      allow list: if isVerified() && (
+        isBootstrappedAdmin() ||
+        resource.data.parentId == request.auth.uid ||
+        resource.data.assignedWorker == request.auth.uid ||
+        (resource.data.workerIds is list && request.auth.uid in resource.data.workerIds)
+      );
+      allow create: if isVerified() &&
+        isValidId(alertId) &&
+        isValidNutritionAlert(incoming()) &&
+        incoming().alertId == alertId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/children/$(incoming().childId)) &&
+        (isAdmin() || isWorkerForCentre(incoming().centreId));
+      allow update: if isVerified() &&
+        isValidId(alertId) &&
+        isValidNutritionAlert(incoming()) &&
+        incoming().alertId == existing().alertId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().status != 'resolved' &&
+            isWorkerForCentre(existing().centreId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'followUpDate', 'suggestedNextAction', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(alertId) && isAdmin();
+    }
+
+    match /learning_progress/{progressId} {
+      allow get: if isValidId(progressId) && isVerified() && (
+        isAdmin() ||
+        existing().userId == request.auth.uid ||
+        existing().parentId == request.auth.uid ||
+        isWorker()
+      );
+      allow list: if isVerified() && (
+        isBootstrappedAdmin() ||
+        resource.data.userId == request.auth.uid ||
+        resource.data.parentId == request.auth.uid
+      );
+      allow create: if isVerified() &&
+        isValidId(progressId) &&
+        isValidLearningProgress(incoming()) &&
+        incoming().progressId == progressId &&
+        incoming().userId == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(progressId) &&
+        isValidLearningProgress(incoming()) &&
+        incoming().progressId == existing().progressId &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            (existing().userId == request.auth.uid || existing().parentId == request.auth.uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['totalPoints', 'stars', 'level', 'badges', 'gamesCompleted', 'lastPlayedGame', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(progressId) && isAdmin();
+    }
+
+    match /recipes/{recipeId} {
+      allow get: if isValidId(recipeId) && isSignedIn();
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.isActive == true);
+      allow create: if isVerified() &&
+        isValidId(recipeId) &&
+        isValidRecipe(incoming()) &&
+        incoming().recipeId == recipeId &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerified() &&
+        isValidId(recipeId) &&
+        isValidRecipe(incoming()) &&
+        incoming().recipeId == existing().recipeId &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isValidId(recipeId) && isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isVerified() && (
+        isAdmin() ||
+        existing().recipientId == request.auth.uid
+      );
+      allow list: if isVerified() && (
+        isBootstrappedAdmin() ||
+        resource.data.recipientId == request.auth.uid
+      );
+      allow create: if isVerified() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().notificationId == notificationId &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || isWorker());
+      allow update: if isVerified() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().notificationId == existing().notificationId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (
+            existing().recipientId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['isRead'])
+          )
+        );
+      allow delete: if isValidId(notificationId) && (isAdmin() || existing().recipientId == request.auth.uid);
+    }
+
+    match /follow_ups/{followUpId} {
+      allow get: if isValidId(followUpId) && isVerified() && (
+        isAdmin() ||
+        existing().parentId == request.auth.uid ||
+        isWorkerForCentre(existing().centreId)
+      );
+      allow list: if isVerified() && (
+        isBootstrappedAdmin() ||
+        resource.data.parentId == request.auth.uid ||
+        resource.data.assignedWorker == request.auth.uid ||
+        (resource.data.workerIds is list && request.auth.uid in resource.data.workerIds)
+      );
+      allow create: if isVerified() &&
+        isValidId(followUpId) &&
+        isValidFollowUp(incoming()) &&
+        incoming().followUpId == followUpId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/children/$(incoming().childId)) &&
+        (isAdmin() || isWorkerForCentre(incoming().centreId));
+      allow update: if isVerified() &&
+        isValidId(followUpId) &&
+        isValidFollowUp(incoming()) &&
+        incoming().followUpId == existing().followUpId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().status != 'completed' &&
+            isWorkerForCentre(existing().centreId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['scheduledDate', 'actionType', 'notes', 'outcome', 'status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(followUpId) && isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isVerified() && (isAdmin() || existing().actorId == request.auth.uid);
+      allow list: if isVerified() && (isBootstrappedAdmin() || resource.data.actorId == request.auth.uid);
+      allow create: if isVerified() &&
+        isValidId(logId) &&
+        isValidAuditLog(incoming()) &&
+        incoming().logId == logId &&
+        incoming().actorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /learning_content/{contentId} {
+      allow get: if isValidId(contentId) && isSignedIn();
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.isActive == true);
+      allow create: if isVerified() &&
+        isValidId(contentId) &&
+        isValidLearningContent(incoming()) &&
+        incoming().contentId == contentId &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerified() &&
+        isValidId(contentId) &&
+        isValidLearningContent(incoming()) &&
+        incoming().contentId == existing().contentId &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isValidId(contentId) && isAdmin();
+    }
+  }
+}
