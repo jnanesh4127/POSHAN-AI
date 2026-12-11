@@ -1,0 +1,472 @@
+import type {
+  AnganwadiCentre,
+  ChildProfile,
+  FollowUpRecord,
+  FoodAnalysisRecord,
+  GrowthRecord,
+  LearningProgress,
+  MealPlan,
+  NutritionAlert,
+  UserProfile,
+} from '../types/index.ts';
+import { computeGrowthIndicators, calculateAgeInDays } from '../utils/whoGrowthStandards.ts';
+
+export const DEMO_CENTRE: Omit<AnganwadiCentre, 'createdAt' | 'updatedAt'> = {
+  centreId: 'demo_centre_nelamangala_04',
+  name: 'Nelamangala Ward-4 Anganwadi Centre (Demo)',
+  code: 'KA-BLR-NLM-004',
+  district: 'Bengaluru Rural',
+  taluk: 'Nelamangala',
+  villageOrWard: 'Ward 4 - Basavanahalli',
+  address: 'Near Government Primary School, Basavanahalli, Nelamangala, Karnataka 562123',
+  workerIds: ['demo_worker_lakshmi', 'demo_worker_kavitha'],
+  isActive: true,
+  isDemo: true,
+};
+
+export const DEMO_WORKERS: Omit<UserProfile, 'createdAt' | 'updatedAt'>[] = [
+  {
+    uid: 'demo_worker_lakshmi',
+    name: 'Lakshmi Devi R (Demo Worker)',
+    email: 'demo.worker1@poshanai.example',
+    phone: '+91 98450 11223',
+    role: 'worker',
+    centreId: 'demo_centre_nelamangala_04',
+    preferredLanguage: 'kn',
+    isDemo: true,
+  },
+  {
+    uid: 'demo_worker_kavitha',
+    name: 'Kavitha Gowda (Demo Worker)',
+    email: 'demo.worker2@poshanai.example',
+    phone: '+91 98450 22334',
+    role: 'worker',
+    centreId: 'demo_centre_nelamangala_04',
+    preferredLanguage: 'en',
+    isDemo: true,
+  },
+];
+
+export const DEMO_PARENTS: Omit<UserProfile, 'createdAt' | 'updatedAt'>[] = [
+  {
+    uid: 'demo_parent_anita',
+    name: 'Anita Kumari (Demo Parent)',
+    email: 'demo.parent1@poshanai.example',
+    phone: '+91 97401 33445',
+    role: 'parent',
+    preferredLanguage: 'kn',
+    isDemo: true,
+  },
+  {
+    uid: 'demo_parent_ramesh',
+    name: 'Ramesh Babu (Demo Parent)',
+    email: 'demo.parent2@poshanai.example',
+    phone: '+91 97401 44556',
+    role: 'parent',
+    preferredLanguage: 'kn',
+    isDemo: true,
+  },
+  {
+    uid: 'demo_parent_sumathi',
+    name: 'Sumathi Patil (Demo Parent)',
+    email: 'demo.parent3@poshanai.example',
+    phone: '+91 97401 55667',
+    role: 'parent',
+    preferredLanguage: 'en',
+    isDemo: true,
+  },
+];
+
+export function buildDemoChildren(creatorUid: string): Omit<ChildProfile, 'createdAt' | 'updatedAt'>[] {
+  return [
+    {
+      childId: 'demo_child_aarav',
+      name: 'Aarav K (Demo)',
+      dateOfBirth: '2024-06-15',
+      sex: 'male',
+      parentId: 'demo_parent_anita',
+      parentName: 'Anita Kumari',
+      parentContact: '+91 97401 33445',
+      parentEmail: 'demo.parent1@poshanai.example',
+      centreId: 'demo_centre_nelamangala_04',
+      workerIds: ['demo_worker_lakshmi', 'demo_worker_kavitha', creatorUid],
+      locality: 'Basavanahalli Main Road',
+      dietaryPreferences: ['Vegetarian', 'Karnataka Home Food'],
+      allergies: ['Peanuts / Groundnuts'],
+      dietaryRestrictions: ['No whole nuts'],
+      consentStatus: 'granted',
+      isDemo: true,
+      createdBy: creatorUid,
+    },
+    {
+      childId: 'demo_child_ananya',
+      name: 'Ananya S (Demo)',
+      dateOfBirth: '2023-08-10',
+      sex: 'female',
+      parentId: 'demo_parent_ramesh',
+      parentName: 'Ramesh Babu',
+      parentContact: '+91 97401 44556',
+      parentEmail: 'demo.parent2@poshanai.example',
+      centreId: 'demo_centre_nelamangala_04',
+      workerIds: ['demo_worker_lakshmi', 'demo_worker_kavitha', creatorUid],
+      locality: 'Gandhi Nagar Lane 2',
+      dietaryPreferences: ['Vegetarian + Egg'],
+      allergies: [],
+      dietaryRestrictions: [],
+      consentStatus: 'granted',
+      isDemo: true,
+      createdBy: creatorUid,
+    },
+    {
+      childId: 'demo_child_vihaan',
+      name: 'Vihaan M (Demo)',
+      dateOfBirth: '2025-05-05',
+      sex: 'male',
+      parentId: 'demo_parent_sumathi',
+      parentName: 'Sumathi Patil',
+      parentContact: '+91 97401 55667',
+      parentEmail: 'demo.parent3@poshanai.example',
+      centreId: 'demo_centre_nelamangala_04',
+      workerIds: ['demo_worker_lakshmi', 'demo_worker_kavitha', creatorUid],
+      locality: 'Temple Cross Street',
+      dietaryPreferences: ['Vegetarian'],
+      allergies: [],
+      dietaryRestrictions: ['Low spice'],
+      consentStatus: 'granted',
+      isDemo: true,
+      createdBy: creatorUid,
+    },
+    {
+      childId: 'demo_child_diya',
+      name: 'Diya P (Demo)',
+      dateOfBirth: '2026-08-18',
+      sex: 'female',
+      parentId: 'demo_parent_anita',
+      parentName: 'Anita Kumari',
+      parentContact: '+91 97401 33445',
+      parentEmail: 'demo.parent1@poshanai.example',
+      centreId: 'demo_centre_nelamangala_04',
+      workerIds: ['demo_worker_lakshmi', 'demo_worker_kavitha', creatorUid],
+      locality: 'Basavanahalli Main Road',
+      dietaryPreferences: ['Exclusive Breastfeeding (<6m)'],
+      allergies: [],
+      dietaryRestrictions: [],
+      consentStatus: 'granted',
+      isDemo: true,
+      createdBy: creatorUid,
+    },
+    {
+      childId: 'demo_child_karthik',
+      name: 'Karthik N (Demo)',
+      dateOfBirth: '2022-11-20',
+      sex: 'male',
+      parentId: 'demo_parent_ramesh',
+      parentName: 'Ramesh Babu',
+      parentContact: '+91 97401 44556',
+      parentEmail: 'demo.parent2@poshanai.example',
+      centreId: 'demo_centre_nelamangala_04',
+      workerIds: ['demo_worker_lakshmi', 'demo_worker_kavitha', creatorUid],
+      locality: 'Gandhi Nagar Lane 2',
+      dietaryPreferences: ['Vegetarian'],
+      allergies: ['Cow Milk'],
+      dietaryRestrictions: ['Lactose/Dairy free'],
+      consentStatus: 'granted',
+      isDemo: true,
+      createdBy: creatorUid,
+    },
+    {
+      childId: 'demo_child_meera',
+      name: 'Meera R (Demo)',
+      dateOfBirth: '2021-04-02',
+      sex: 'female',
+      parentId: 'demo_parent_sumathi',
+      parentName: 'Sumathi Patil',
+      parentContact: '+91 97401 55667',
+      parentEmail: 'demo.parent3@poshanai.example',
+      centreId: 'demo_centre_nelamangala_04',
+      workerIds: ['demo_worker_lakshmi', 'demo_worker_kavitha', creatorUid],
+      locality: 'Temple Cross Street',
+      dietaryPreferences: ['Vegetarian + Egg'],
+      allergies: [],
+      dietaryRestrictions: [],
+      consentStatus: 'granted',
+      isDemo: true,
+      createdBy: creatorUid,
+    },
+  ];
+}
+
+export function buildDemoGrowthRecords(creatorUid: string): Omit<GrowthRecord, 'createdAt'>[] {
+  const children = buildDemoChildren(creatorUid);
+  const rawSamples: Array<{
+    recordId: string;
+    childId: string;
+    measurementDate: string;
+    heightCm: number;
+    weightKg: number;
+    method: 'standing_height' | 'recumbent_length';
+  }> = [
+    { recordId: 'demo_gr_aarav_1', childId: 'demo_child_aarav', measurementDate: '2026-09-10', heightCm: 86.0, weightKg: 11.4, method: 'standing_height' },
+    { recordId: 'demo_gr_aarav_2', childId: 'demo_child_aarav', measurementDate: '2026-11-15', heightCm: 88.2, weightKg: 12.1, method: 'standing_height' },
+    { recordId: 'demo_gr_ananya_1', childId: 'demo_child_ananya', measurementDate: '2026-09-12', heightCm: 91.0, weightKg: 11.0, method: 'standing_height' },
+    { recordId: 'demo_gr_ananya_2', childId: 'demo_child_ananya', measurementDate: '2026-11-18', heightCm: 92.1, weightKg: 10.6, method: 'standing_height' },
+    { recordId: 'demo_gr_vihaan_1', childId: 'demo_child_vihaan', measurementDate: '2026-11-12', heightCm: 78.0, weightKg: 8.6, method: 'recumbent_length' },
+    { recordId: 'demo_gr_diya_1', childId: 'demo_child_diya', measurementDate: '2026-11-18', heightCm: 60.5, weightKg: 5.9, method: 'recumbent_length' },
+    { recordId: 'demo_gr_karthik_1', childId: 'demo_child_karthik', measurementDate: '2026-11-10', heightCm: 95.5, weightKg: 14.1, method: 'standing_height' },
+    { recordId: 'demo_gr_meera_1', childId: 'demo_child_meera', measurementDate: '2026-11-08', heightCm: 111.0, weightKg: 18.4, method: 'standing_height' },
+  ];
+
+  return rawSamples.map((s) => {
+    const child = children.find((c) => c.childId === s.childId)!;
+    const ageInDays = calculateAgeInDays(child.dateOfBirth, s.measurementDate);
+    const { referenceStandard, calculatedIndicators } = computeGrowthIndicators({
+      sex: child.sex,
+      ageInDays,
+      heightCm: s.heightCm,
+      weightKg: s.weightKg,
+    });
+    return {
+      recordId: s.recordId,
+      childId: s.childId,
+      centreId: child.centreId,
+      parentId: child.parentId,
+      workerIds: child.workerIds,
+      measurementDate: s.measurementDate,
+      ageInDays,
+      heightCm: s.heightCm,
+      weightKg: s.weightKg,
+      measurementMethod: s.method,
+      measurementSource: 'anganwadi_centre',
+      recordedBy: creatorUid,
+      referenceStandard,
+      calculatedIndicators,
+      isDemo: true,
+    };
+  });
+}
+
+export function buildDemoMealPlans(creatorUid: string): Omit<MealPlan, 'createdAt' | 'updatedAt'>[] {
+  return [
+    {
+      planId: 'demo_mp_aarav_01',
+      childId: 'demo_child_aarav',
+      centreId: 'demo_centre_nelamangala_04',
+      parentId: 'demo_parent_anita',
+      workerIds: ['demo_worker_lakshmi', 'demo_worker_kavitha', creatorUid],
+      generatedBy: creatorUid,
+      planType: 'daily',
+      date: '2026-12-03',
+      dailyBudgetInr: 45,
+      meals: [
+        {
+          slot: 'Breakfast',
+          mealName: 'Warm Ragi Malt & Mashed Banana',
+          kannadaMealName: 'ಬಿಸಿ ರಾಗಿ ಮಾಲ್ಟ್ ಮತ್ತು ಬಾಳೆಹಣ್ಣು',
+          foodItems: ['Ragi flour', 'Toned milk', 'Yelakki banana'],
+          ingredients: ['30g ragi flour', '100ml milk', '1 small banana'],
+          servingQuantity: '1 small bowl (180ml)',
+          preparationMethod: 'Whisk ragi slurry into boiling water 5 min; cool slightly and fold mashed banana.',
+          approxCalories: 215,
+          approxProteinG: 6.2,
+          estimatedCostInr: 12,
+          safetyTextureNote: 'Peanut-free per allergy record; serve warm and smooth.',
+        },
+        {
+          slot: 'Morning Snack',
+          mealName: 'Steamed Carrot Cubes & Roasted Bengal Gram Powder',
+          kannadaMealName: 'ಬೇಯಿಸಿದ ಕ್ಯಾರೆಟ್ ಮತ್ತು ಹುರಿಗಡಲೆ ಪುಡಿ',
+          foodItems: ['Carrot', 'Bengal gram'],
+          ingredients: ['50g carrot', '15g powdered hurigadale'],
+          servingQuantity: '1/2 cup soft cubes',
+          preparationMethod: 'Steam carrot until fork-tender; dust lightly with roasted gram powder.',
+          approxCalories: 78,
+          approxProteinG: 3.6,
+          estimatedCostInr: 5,
+          safetyTextureNote: 'Ensure carrots are fork-soft; never serve raw carrot pieces.',
+        },
+        {
+          slot: 'Lunch',
+          mealName: 'Moong Dal Palak Khichdi with Curd',
+          kannadaMealName: 'ಹೆಸರು ಬೇಳೆ ಪಾಲಕ್ ಕಿಚಡಿ ಮತ್ತು ಮೊಸರು',
+          foodItems: ['Sona Masoori rice', 'Green gram', 'Palak', 'Curd'],
+          ingredients: ['40g rice', '25g moong dal', '40g palak', '50ml curd'],
+          servingQuantity: '1 medium katori (220g)',
+          preparationMethod: 'Pressure cook soaked rice, dal, and finely chopped palak; serve with curd.',
+          approxCalories: 280,
+          approxProteinG: 10.8,
+          estimatedCostInr: 12,
+          safetyTextureNote: 'Mild cumin tempering only; finely chop greens.',
+        },
+        {
+          slot: 'Evening Snack',
+          mealName: 'Soft Ripe Papaya Bowl',
+          kannadaMealName: 'ಪಪ್ಪಾಯಿ ಹಣ್ಣಿನ ತುಂಡುಗಳು',
+          foodItems: ['Papaya'],
+          ingredients: ['75g ripe papaya'],
+          servingQuantity: '1/2 small cup',
+          preparationMethod: 'Remove seeds completely and dice into soft bite-sized cubes.',
+          approxCalories: 35,
+          approxProteinG: 0.5,
+          estimatedCostInr: 4,
+          safetyTextureNote: 'Ensure papaya is ripe and soft.',
+        },
+        {
+          slot: 'Dinner',
+          mealName: 'Soft Rice with Toor Dal & Drumstick Leaf Saaru',
+          kannadaMealName: 'ಅನ್ನ ಮತ್ತು ನುಗ್ಗೆ ಸೊಪ್ಪಿನ ತೊಗರಿ ಬೇಳೆ ಸಾರು',
+          foodItems: ['Sona Masoori rice', 'Toor dal', 'Drumstick leaves'],
+          ingredients: ['40g rice', '25g toor dal', '25g minced drumstick leaves'],
+          servingQuantity: '1 medium katori (200g)',
+          preparationMethod: 'Simmer minced drumstick leaves in cooked toor dal and mash with warm rice.',
+          approxCalories: 245,
+          approxProteinG: 9.2,
+          estimatedCostInr: 10,
+          safetyTextureNote: 'Remove all drumstick stems before cooking.',
+        },
+      ],
+      completedMeals: ['Breakfast', 'Lunch'],
+      estimatedDailyCost: 43,
+      nutritionReference: 'Grounded in ICMR-NIN / IFCT Karnataka Food Reference Database (approximate).',
+      safetyPrecautions: 'Strictly excludes peanuts/groundnuts due to recorded allergy.',
+      status: 'active',
+      isDemo: true,
+    },
+  ];
+}
+
+export function buildDemoAlerts(creatorUid: string): Omit<NutritionAlert, 'createdAt' | 'updatedAt'>[] {
+  return [
+    {
+      alertId: 'demo_alert_ananya_wfa',
+      childId: 'demo_child_ananya',
+      childName: 'Ananya S (Demo)',
+      centreId: 'demo_centre_nelamangala_04',
+      parentId: 'demo_parent_ramesh',
+      workerIds: ['demo_worker_lakshmi', 'demo_worker_kavitha', creatorUid],
+      alertType: 'underweight_concern',
+      severity: 'high',
+      reason: 'Screening flag: Weight-for-Age Z-score is -2.62 (below -2 SD WHO standard). Screening indicator only, not a diagnosis.',
+      measurementReference: '2026-11-18: 10.6kg, 92.1cm (WFA Z: -2.62)',
+      suggestedNextAction: 'Verify weighing scale calibration, review protein/energy intake, and schedule PHC/ANM clinical nutrition assessment.',
+      status: 'follow_up_scheduled',
+      assignedWorker: creatorUid,
+      followUpDate: '2026-12-08',
+      isDemo: true,
+    },
+    {
+      alertId: 'demo_alert_vihaan_wfa',
+      childId: 'demo_child_vihaan',
+      childName: 'Vihaan M (Demo)',
+      centreId: 'demo_centre_nelamangala_04',
+      parentId: 'demo_parent_sumathi',
+      workerIds: ['demo_worker_lakshmi', 'demo_worker_kavitha', creatorUid],
+      alertType: 'wasting_concern',
+      severity: 'moderate',
+      reason: 'Screening flag: Weight-for-Height Z-score is -2.14 (below -2 SD WHO standard). Screening indicator only.',
+      measurementReference: '2026-11-12: 8.6kg, 78.0cm (WFH Z: -2.14)',
+      suggestedNextAction: 'Schedule parent counselling on 3-4 nutrient-dense meals daily and re-measure in 14 days.',
+      status: 'new',
+      assignedWorker: creatorUid,
+      followUpDate: '2026-12-10',
+      isDemo: true,
+    },
+  ];
+}
+
+export function buildDemoFollowUps(creatorUid: string): Omit<FollowUpRecord, 'createdAt' | 'updatedAt'>[] {
+  return [
+    {
+      followUpId: 'demo_fu_ananya_01',
+      childId: 'demo_child_ananya',
+      childName: 'Ananya S (Demo)',
+      centreId: 'demo_centre_nelamangala_04',
+      parentId: 'demo_parent_ramesh',
+      workerIds: ['demo_worker_lakshmi', 'demo_worker_kavitha', creatorUid],
+      alertId: 'demo_alert_ananya_wfa',
+      scheduledDate: '2026-12-08',
+      assignedWorker: creatorUid,
+      actionType: 'phc_referral',
+      notes: 'Follow-up reweighing and referral note to Nelamangala PHC for pediatric evaluation.',
+      status: 'scheduled',
+      isDemo: true,
+    },
+    {
+      followUpId: 'demo_fu_vihaan_01',
+      childId: 'demo_child_vihaan',
+      childName: 'Vihaan M (Demo)',
+      centreId: 'demo_centre_nelamangala_04',
+      parentId: 'demo_parent_sumathi',
+      workerIds: ['demo_worker_lakshmi', 'demo_worker_kavitha', creatorUid],
+      alertId: 'demo_alert_vihaan_wfa',
+      scheduledDate: '2026-12-10',
+      assignedWorker: creatorUid,
+      actionType: 'home_visit',
+      notes: 'Demonstrate thick moong dal khichdi and ragi porridge preparation with parent.',
+      status: 'scheduled',
+      isDemo: true,
+    },
+  ];
+}
+
+export function buildDemoFoodAnalyses(creatorUid: string): Omit<FoodAnalysisRecord, 'createdAt'>[] {
+  return [
+    {
+      analysisId: 'demo_fa_aarav_01',
+      childId: 'demo_child_aarav',
+      centreId: 'demo_centre_nelamangala_04',
+      parentId: 'demo_parent_anita',
+      workerIds: ['demo_worker_lakshmi', 'demo_worker_kavitha', creatorUid],
+      uploadedBy: creatorUid,
+      identifiedItems: [
+        {
+          name: 'Steamed Rice',
+          kannadaName: 'ಅನ್ನ',
+          category: 'Carbohydrate / Grain',
+          estimatedPortion: 'Approx. 1 small katori',
+          approxCaloriesRange: '130–175 kcal (approx.)',
+          keyNutrients: 'Energy carbohydrates',
+        },
+        {
+          name: 'Yellow Toor Dal',
+          kannadaName: 'ತೊಗರಿ ಬೇಳೆ',
+          category: 'Protein / Pulse',
+          estimatedPortion: 'Approx. 1/2 small bowl',
+          approxCaloriesRange: '80–110 kcal (approx.)',
+          keyNutrients: 'Plant protein, B-vitamins',
+        },
+      ],
+      missingFoodGroups: ['Leafy/Orange Vegetables', 'Fresh Fruit'],
+      suggestedAdditions: [
+        'Add 2 tbsp cooked palak or grated carrot for iron and Vitamin A.',
+        'Include 1/2 small Yelakki banana after the meal for potassium and energy.',
+      ],
+      confidenceLevel: 'medium',
+      uncertaintyNote: 'Actual portion weight and added ghee/oil cannot be measured from photograph alone.',
+      disclaimer:
+        'Image-based nutritional estimates are approximate. Actual nutritional content depends on ingredient quantity, preparation and portion size.',
+      isDemo: true,
+    },
+  ];
+}
+
+export function buildDemoLearningProgress(userId: string): Omit<LearningProgress, 'updatedAt'> {
+  return {
+    progressId: 'demo_lp_aarav',
+    childId: 'demo_child_aarav',
+    parentId: 'demo_parent_anita',
+    userId,
+    totalPoints: 240,
+    stars: 14,
+    level: 3,
+    badges: ['Rainbow Plate Explorer', 'Ragi Champion', 'Fruit Finder'],
+    gamesCompleted: {
+      healthy_vs_unhealthy: 2,
+      fruit_veg_id: 2,
+      food_group_match: 1,
+      balanced_plate: 1,
+      nutrition_quiz: 1,
+    },
+    lastPlayedGame: 'balanced_plate',
+    isDemo: true,
+  };
+}

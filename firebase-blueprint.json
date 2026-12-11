@@ -1,0 +1,375 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Application user profile with role-based access control (admin, worker, parent).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "role": { "type": "string", "enum": ["admin", "worker", "parent"] },
+        "requestedRole": { "type": "string", "enum": ["none", "worker"] },
+        "centreId": { "type": "string", "maxLength": 128 },
+        "preferredLanguage": { "type": "string", "enum": ["en", "kn"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "role", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "Centre": {
+      "title": "Centre",
+      "description": "Anganwadi centre record in Karnataka.",
+      "type": "object",
+      "properties": {
+        "centreId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "code": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "district": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "taluk": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "villageOrWard": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 300 },
+        "workerIds": { "type": "array" },
+        "isActive": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["centreId", "name", "code", "district", "taluk", "villageOrWard", "isActive", "createdAt", "updatedAt"]
+    },
+    "Child": {
+      "title": "Child",
+      "description": "Registered Anganwadi child profile with guardian consent and dietary details.",
+      "type": "object",
+      "properties": {
+        "childId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "dateOfBirth": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "sex": { "type": "string", "enum": ["male", "female"] },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "parentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "parentContact": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "parentEmail": { "type": "string", "maxLength": 180 },
+        "centreId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workerIds": { "type": "array" },
+        "locality": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "dietaryPreferences": { "type": "array" },
+        "allergies": { "type": "array" },
+        "dietaryRestrictions": { "type": "array" },
+        "consentStatus": { "type": "string", "enum": ["granted", "pending", "declined"] },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["childId", "name", "dateOfBirth", "sex", "parentName", "parentContact", "centreId", "locality", "consentStatus", "createdBy", "createdAt", "updatedAt"]
+    },
+    "GrowthRecord": {
+      "title": "GrowthRecord",
+      "description": "Child anthropometric growth measurement and WHO z-score assessment.",
+      "type": "object",
+      "properties": {
+        "recordId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "childId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "centreId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "workerIds": { "type": "array" },
+        "measurementDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "ageInDays": { "type": "number" },
+        "heightCm": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "measurementMethod": { "type": "string", "enum": ["standing_height", "recumbent_length"] },
+        "measurementSource": { "type": "string", "enum": ["anganwadi_centre", "home_visit", "phc_referral"] },
+        "recordedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "referenceStandard": { "type": "string", "maxLength": 120 },
+        "calculatedIndicators": { "type": "object" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recordId", "childId", "centreId", "measurementDate", "ageInDays", "heightCm", "weightKg", "measurementMethod", "measurementSource", "recordedBy", "referenceStandard", "calculatedIndicators", "createdAt"]
+    },
+    "MealPlan": {
+      "title": "MealPlan",
+      "description": "AI-generated Karnataka age-appropriate meal plan grounded in verified food database.",
+      "type": "object",
+      "properties": {
+        "planId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "childId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "centreId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "workerIds": { "type": "array" },
+        "generatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "planType": { "type": "string", "enum": ["daily", "weekly", "infant_guidance"] },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "dailyBudgetInr": { "type": "number" },
+        "meals": { "type": "array" },
+        "completedMeals": { "type": "array" },
+        "estimatedDailyCost": { "type": "number" },
+        "nutritionReference": { "type": "string", "maxLength": 300 },
+        "safetyPrecautions": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["draft", "active", "completed"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["planId", "childId", "centreId", "generatedBy", "planType", "date", "meals", "estimatedDailyCost", "nutritionReference", "status", "createdAt", "updatedAt"]
+    },
+    "FoodItem": {
+      "title": "FoodItem",
+      "description": "Local Karnataka food nutrition and illustrative price reference entry.",
+      "type": "object",
+      "properties": {
+        "foodId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "kannadaName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["grain", "pulse", "vegetable", "fruit", "dairy_egg", "nuts_oil"] },
+        "servingSizeGrams": { "type": "number" },
+        "calories": { "type": "number" },
+        "proteinG": { "type": "number" },
+        "carbsG": { "type": "number" },
+        "fatG": { "type": "number" },
+        "ironMg": { "type": "number" },
+        "calciumMg": { "type": "number" },
+        "illustrativeUnitPriceInr": { "type": "number" },
+        "priceUnitLabel": { "type": "string", "maxLength": 60 },
+        "isSamplePrice": { "type": "boolean" },
+        "seasonalMonths": { "type": "array" },
+        "minAgeMonths": { "type": "number" },
+        "chokingNote": { "type": "string", "maxLength": 300 },
+        "preparationTip": { "type": "string", "maxLength": 400 },
+        "isActive": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["foodId", "name", "kannadaName", "category", "servingSizeGrams", "calories", "proteinG", "illustrativeUnitPriceInr", "minAgeMonths", "isActive", "updatedAt"]
+    },
+    "FoodAnalysis": {
+      "title": "FoodAnalysis",
+      "description": "Gemini Vision meal photograph analysis record with approximate estimates and safety disclaimer.",
+      "type": "object",
+      "properties": {
+        "analysisId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "childId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "centreId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "workerIds": { "type": "array" },
+        "uploadedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "imageStoragePath": { "type": "string", "maxLength": 300 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "identifiedItems": { "type": "array" },
+        "missingFoodGroups": { "type": "array" },
+        "suggestedAdditions": { "type": "array" },
+        "confidenceLevel": { "type": "string", "enum": ["high", "medium", "low"] },
+        "uncertaintyNote": { "type": "string", "maxLength": 500 },
+        "disclaimer": { "type": "string", "maxLength": 400 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["analysisId", "childId", "centreId", "uploadedBy", "identifiedItems", "missingFoodGroups", "suggestedAdditions", "confidenceLevel", "disclaimer", "createdAt"]
+    },
+    "NutritionAlert": {
+      "title": "NutritionAlert",
+      "description": "Deterministic WHO growth screening flag and follow-up tracking alert.",
+      "type": "object",
+      "properties": {
+        "alertId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "childId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "childName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "centreId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "workerIds": { "type": "array" },
+        "alertType": { "type": "string", "enum": ["underweight_concern", "stunting_concern", "wasting_concern", "growth_faltering", "missing_measurement", "follow_up_overdue"] },
+        "severity": { "type": "string", "enum": ["moderate", "high"] },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "measurementReference": { "type": "string", "maxLength": 200 },
+        "suggestedNextAction": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["new", "reviewed", "referred", "follow_up_scheduled", "resolved"] },
+        "assignedWorker": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "followUpDate": { "type": "string", "maxLength": 20 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["alertId", "childId", "childName", "centreId", "alertType", "severity", "reason", "status", "assignedWorker", "createdAt", "updatedAt"]
+    },
+    "LearningProgress": {
+      "title": "LearningProgress",
+      "description": "Child-friendly gamified nutrition learning progress.",
+      "type": "object",
+      "properties": {
+        "progressId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "childId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "totalPoints": { "type": "number" },
+        "stars": { "type": "number" },
+        "level": { "type": "number" },
+        "badges": { "type": "array" },
+        "gamesCompleted": { "type": "object" },
+        "lastPlayedGame": { "type": "string", "maxLength": 80 },
+        "isDemo": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["progressId", "childId", "userId", "totalPoints", "stars", "level", "badges", "updatedAt"]
+    },
+    "Recipe": {
+      "title": "Recipe",
+      "description": "Affordable Karnataka child-safe nutrition recipe.",
+      "type": "object",
+      "properties": {
+        "recipeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "kannadaTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "ageGroup": { "type": "string", "enum": ["6-12m", "1-3y", "3-6y"] },
+        "prepTimeMinutes": { "type": "number" },
+        "estimatedCostInr": { "type": "number" },
+        "ingredients": { "type": "array" },
+        "steps": { "type": "array" },
+        "nutritionHighlights": { "type": "string", "maxLength": 300 },
+        "safetyNote": { "type": "string", "maxLength": 300 },
+        "isActive": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipeId", "title", "kannadaTitle", "ageGroup", "prepTimeMinutes", "estimatedCostInr", "ingredients", "steps", "isActive", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification for worker, parent, or admin.",
+      "type": "object",
+      "properties": {
+        "notificationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "centreId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "type": { "type": "string", "enum": ["alert", "follow_up", "meal_plan", "system"] },
+        "relatedId": { "type": "string", "maxLength": 128 },
+        "isRead": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notificationId", "recipientId", "title", "message", "type", "isRead", "createdAt"]
+    },
+    "FollowUp": {
+      "title": "FollowUp",
+      "description": "Scheduled follow-up record for child nutrition monitoring.",
+      "type": "object",
+      "properties": {
+        "followUpId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "childId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "childName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "centreId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "workerIds": { "type": "array" },
+        "alertId": { "type": "string", "maxLength": 128 },
+        "scheduledDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "assignedWorker": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actionType": { "type": "string", "enum": ["home_visit", "reweighing", "phc_referral", "parent_counselling"] },
+        "notes": { "type": "string", "maxLength": 600 },
+        "outcome": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["scheduled", "completed", "missed", "cancelled"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["followUpId", "childId", "childName", "centreId", "scheduledDate", "assignedWorker", "actionType", "status", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable security and data action audit log.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorRole": { "type": "string", "enum": ["admin", "worker", "parent"] },
+        "action": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "targetCollection": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "actorId", "actorRole", "action", "targetCollection", "targetId", "createdAt"]
+    },
+    "LearningContent": {
+      "title": "LearningContent",
+      "description": "Admin-managed nutrition education lessons and quiz questions.",
+      "type": "object",
+      "properties": {
+        "contentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "kannadaTitle": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["lesson", "quiz", "food_group"] },
+        "summary": { "type": "string", "maxLength": 500 },
+        "kannadaSummary": { "type": "string", "maxLength": 500 },
+        "ageGroup": { "type": "string", "maxLength": 40 },
+        "isActive": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["contentId", "title", "kannadaTitle", "category", "summary", "isActive", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profile documents keyed by Firebase Auth UID."
+    },
+    "/centres/{centreId}": {
+      "schema": { "$ref": "#/entities/Centre" },
+      "description": "Anganwadi centres directory."
+    },
+    "/children/{childId}": {
+      "schema": { "$ref": "#/entities/Child" },
+      "description": "Registered children profiles with strict parent/worker/admin access."
+    },
+    "/growth_records/{recordId}": {
+      "schema": { "$ref": "#/entities/GrowthRecord" },
+      "description": "Child anthropometric measurements and WHO z-score calculations."
+    },
+    "/meal_plans/{planId}": {
+      "schema": { "$ref": "#/entities/MealPlan" },
+      "description": "Saved personalized meal plans."
+    },
+    "/food_database/{foodId}": {
+      "schema": { "$ref": "#/entities/FoodItem" },
+      "description": "Karnataka local food nutrition and illustrative price database."
+    },
+    "/food_analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/FoodAnalysis" },
+      "description": "Gemini Vision meal image analyses."
+    },
+    "/nutrition_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/NutritionAlert" },
+      "description": "Deterministic growth screening flags and follow-up alerts."
+    },
+    "/learning_progress/{progressId}": {
+      "schema": { "$ref": "#/entities/LearningProgress" },
+      "description": "Child gamified learning progress and badges."
+    },
+    "/recipes/{recipeId}": {
+      "schema": { "$ref": "#/entities/Recipe" },
+      "description": "Affordable Karnataka child-safe nutrition recipes."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Role-targeted notifications."
+    },
+    "/follow_ups/{followUpId}": {
+      "schema": { "$ref": "#/entities/FollowUp" },
+      "description": "Scheduled follow-up appointments and home visits."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only audit trail for sensitive operations."
+    },
+    "/learning_content/{contentId}": {
+      "schema": { "$ref": "#/entities/LearningContent" },
+      "description": "Admin-managed nutrition lessons and educational modules."
+    }
+  }
+}

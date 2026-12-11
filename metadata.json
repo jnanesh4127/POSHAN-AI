@@ -1,0 +1,6 @@
+{
+  "name": "POSHAN AI",
+  "description": "AI-Powered Smart Nutrition Intelligence & Personalized Meal Planning for Anganwadi Children in Karnataka. Healthy Food. Healthy Growth. Brighter Future.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
